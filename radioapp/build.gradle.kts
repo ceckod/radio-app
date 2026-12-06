@@ -1,3 +1,4 @@
+import java.io.File
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -63,7 +64,7 @@ val collectAutoRecord = tasks.register("collectAutoRecord") {
     doLast {
         radioApkDir.mkdirs()
         autoRecordApkDir.listFiles { f -> f.extension == "apk" }?.forEach { apk ->
-            apk.copyTo(java.io.File(radioApkDir, apk.name), overwrite = true)
+            apk.copyTo(File(radioApkDir, apk.name), overwrite = true)
         }
     }
 }
