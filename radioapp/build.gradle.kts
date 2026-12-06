@@ -55,12 +55,17 @@ dependencies {
 }
 
 // Копира APK-то на AutoRecord до радио APK-то, за да излязат в един и същ артефакт
-val collectAutoRecord = tasks.register<Copy>("collectAutoRecord") {
+val autoRecordApkDir = rootProject.layout.projectDirectory.dir("autorecord/build/outputs/apk/debug").asFile
+val radioApkDir = layout.buildDirectory.dir("outputs/apk/debug").get().asFile
+
+val collectAutoRecord = tasks.register("collectAutoRecord") {
     dependsOn(":autorecord:assembleDebug")
-    from(rootProject.layout.projectDirectory.dir("autorecord/build/outputs/apk/debug")) {
-        include("*.apk")
+    doLast {
+        radioApkDir.mkdirs()
+        autoRecordApkDir.listFiles { f -> f.extension == "apk" }?.forEach { apk ->
+            apk.copyTo(java.io.File(radioApkDir, apk.name), overwrite = true)
+        }
     }
-    into(layout.buildDirectory.dir("outputs/apk/debug"))
 }
 tasks.matching { it.name == "assembleDebug" }.configureEach {
     finalizedBy(collectAutoRecord)
