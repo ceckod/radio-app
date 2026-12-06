@@ -53,3 +53,15 @@ dependencies {
     implementation(libs.androidx.media3.session)
     implementation(libs.guava)
 }
+
+// Копира APK-то на AutoRecord до радио APK-то, за да излязат в един и същ артефакт
+val collectAutoRecord = tasks.register<Copy>("collectAutoRecord") {
+    dependsOn(":autorecord:assembleDebug")
+    from(rootProject.layout.projectDirectory.dir("autorecord/build/outputs/apk/debug")) {
+        include("*.apk")
+    }
+    into(layout.buildDirectory.dir("outputs/apk/debug"))
+}
+tasks.matching { it.name == "assembleDebug" }.configureEach {
+    finalizedBy(collectAutoRecord)
+}
