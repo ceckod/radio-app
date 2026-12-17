@@ -103,6 +103,10 @@ section{margin-bottom:.9rem}
 .btns{display:flex;flex-wrap:wrap;gap:.8rem}
 .btn{display:flex;align-items:center;gap:.7rem;padding:.9rem 1.4rem;border-radius:1.1rem;background:#16233f;border:1px solid #2a3c66;font-size:1.15rem}
 .btn .ic{font-size:1.4rem}
+.set input{width:100%;margin:.4rem 0;padding:.8rem 1rem;border-radius:1rem;border:1px solid var(--line);background:#0b1019;color:var(--text);font:inherit;font-size:1.1rem;-webkit-user-select:text;user-select:text}
+.mrow{display:flex;align-items:center;gap:.8rem;padding:.6rem 0;border-top:1px solid var(--line)}
+.mrow div{flex:1;min-width:0}.mrow b{margin:0!important}.mrow span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow button{padding:.5rem .9rem;border-radius:.9rem;background:#3a1620;border:1px solid #6b2a3a;font-size:1rem}
 .ver{color:var(--muted);font-size:.9rem;margin:0}
 
 /* долна лента */
@@ -222,7 +226,7 @@ function cat(t){t=(t||'').toLowerCase();
  if(/dance|electro|house|edm|techno/.test(t))return'Денс';
  if(/pop|hits|top|хитове|поп/.test(t))return'Поп и хитове';
  return'Други'}
-const ORDER=['Популярни','Поп и хитове','Фолк и чалга','Рок','Денс','Новини','Джаз и класика','Други','Света'];
+const ORDER=['Популярни','Поп и хитове','Фолк и чалга','Рок','Денс','Новини','Джаз и класика','Други','Мои','Света'];
 // ===== Икони =====
 const SO='fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 const IC={
@@ -249,6 +253,7 @@ let ST=[],cur=null,view='home',viewArg=null,sv=null,idx=0,tAcc=0,dip=null;
 const loadJ=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||'')||d}catch(e){return d}};
 const saveJ=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let FAV=loadJ('fav',[]),REC=loadJ('rec',[]);
+let MINE=loadJ('mine',[]); // радиа, добавени ръчно от потребителя
 function norm(s){return (s||'').toLowerCase().replace(/[^a-zа-я0-9]/g,'')}
 const hue=s=>[...s.name].reduce((a,ch)=>a+ch.charCodeAt(0),0)*37%360;
 const byName=n=>ST.find(s=>s.name===n);
@@ -269,7 +274,7 @@ function syncNative(){if(!NAT)return;clearTimeout(syncT);syncT=setTimeout(()=>{t
 // ===== Здраве на радиата (кеш 12 ч) =====
 let HL=loadJ('hl',{});
 const HTTL=12*3600e3;
-const alive=s=>!(HL[s.name]&&HL[s.name].ok===false);
+const alive=s=>!!s.mine||!(HL[s.name]&&HL[s.name].ok===false);
 const saveHL=()=>saveJ('hl',HL);
 function probe(url,ms=10000){return new Promise(res=>{
  const a=new Audio();a.muted=true;a.preload='auto';let d=0;
@@ -285,7 +290,7 @@ async function checkAll(force){
  if(chkBusy||updBusy)return;chkBusy=true;
  try{
   const now=Date.now(),seen=new Set(),todo=[];
-  ST.forEach(s=>{if(seen.has(s.name))return;seen.add(s.name);const h=HL[s.name];if(force||!h||now-h.t>HTTL)todo.push(s)});
+  ST.forEach(s=>{if(s.mine||seen.has(s.name))return;seen.add(s.name);const h=HL[s.name];if(force||!h||now-h.t>HTTL)todo.push(s)});
   if(!todo.length){if(force)status('Всички радиа са проверени скоро');return}
   let n=0;const res={};
   await pool(todo,async s=>{res[s.name]=await checkStation(s);status('Проверка '+(++n)+'/'+todo.length+'…')});
@@ -317,7 +322,7 @@ async function load(){
  const ex=loadJ('extra',[]);
  const have=new Set(bg.map(s=>norm(s.name)));
  ex.forEach(s=>{if(s&&s.name&&s.urls&&!have.has(norm(s.name))){have.add(norm(s.name));bg.push(s)}});
- ST=bg.concat(FIXED);
+ ST=bg.concat(MINE,FIXED);
  recomputePop();
  try{const n=localStorage.getItem('last'),s=n&&ST.find(x=>x.name===n);if(s&&alive(s)){cur=s;status('Натисни ▶ за '+s.name)}}catch(e){}
  setView('home');paintNow();
@@ -403,17 +408,35 @@ function settingsView(){
  box.innerHTML='<h2>Настройки</h2>'+
   '<div class="srow"><b>Радиа</b><span id="s1"></span></div>'+
   '<div class="btns"><button class="btn" data-a="chk">'+ico('radio')+' Провери радиата</button><button class="btn" data-a="new">'+ico('search')+' Търси нови радиа</button><button class="btn" data-a="reset">'+ico('clock')+' Върни скритите</button></div>'+
+  '<div class="srow" id="mine"><b>Добави радио</b><span>Име и адрес на стрийма (.mp3, .aac, .m3u8). Свири и със загасен екран, и в колата.</span>'+
+  '<input id="mn" type="text" placeholder="Име, напр. BG Rap Radio" autocomplete="off"><input id="mu" type="url" placeholder="https://… адрес на стрийма" autocomplete="off" autocapitalize="off">'+
+  '<div class="btns"><button class="btn" data-a="add">'+ico('radio')+' Добави</button></div><div id="ml"></div></div>'+
   '<div class="srow"><b>Екран</b><span id="s2"></span></div>'+
   '<div class="srow"><b>Приложение</b><span id="s3"></span></div>'+
-  '<div class="btns" id="s4"></div><p class="ver">Версия 15 · PWA</p>';
+  '<div class="btns" id="s4"></div><p class="ver">Версия 16 · PWA</p>';
+ MINE.forEach(m=>{const r=document.createElement('div'),d=document.createElement('div'),b=document.createElement('b'),sp=document.createElement('span'),x=document.createElement('button');
+  r.className='mrow';b.textContent=m.name;sp.textContent=m.urls[0];x.textContent='Изтрий';x.dataset.del=m.name;d.append(b,sp);r.append(d,x);box.querySelector('#ml').appendChild(r)});
  box.querySelector('#s1').textContent='Работещи: '+ok+' · Скрити: '+(ST.length-ok)+' · Любими: '+FAV.length;
  box.querySelector('#s2').textContent=wl?'Екранът остава буден (Wake Lock е активен).':nsv?'Екранът се държи буден с резервен метод.':'Wake Lock не е активен – докосни екрана или проверете дали сайтът е на https.';
  box.querySelector('#s3').textContent=standalone?'Инсталирано – работи като приложение ✔':'Добави към началния екран: меню на браузъра → „Добави към начален екран“ / „Инсталирай“.';
  if(dip&&!standalone){const b=document.createElement('button');b.className='btn';b.innerHTML=ico('home')+' Инсталирай приложението';b.onclick=()=>{dip.prompt();dip=null;b.remove()};box.querySelector('#s4').appendChild(b)}
- box.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+ box.onclick=e=>{const x=e.target.closest('[data-del]');if(x){delMine(x.dataset.del);return}
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='add'){addMine();return}
   if(a==='chk')checkAll(true);else if(a==='new')findNew();
   else if(a==='reset'){HL={};saveHL();refresh();status('Скритите радиа са върнати – ще се проверят отново')}};
  return box}
+function addMine(){
+ const n=$('mn').value.trim(),u=$('mu').value.trim();
+ if(!n||!/^https?:\/\/\S+$/i.test(u)){status('Въведи име и адрес, който започва с http:// или https://');return}
+ if(ST.some(s=>norm(s.name)===norm(n))){status('Вече има радио с това име');return}
+ const s={cat:'Мои',name:n,urls:[u],sub:'Моя станция',mine:1};
+ MINE.push(s);saveJ('mine',MINE);ST.push(s);refresh();play(s)}
+function delMine(name){
+ MINE=MINE.filter(m=>m.name!==name);saveJ('mine',MINE);ST=ST.filter(s=>!(s.mine&&s.name===name));
+ FAV=FAV.filter(f=>f!==name);saveJ('fav',FAV);REC=REC.filter(f=>f!==name);saveJ('rec',REC);
+ if(cur&&cur.name===name){try{au.pause()}catch(e){}cur=null}
+ refresh();status('Радиото е изтрито')}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;if(view==='settings')render(true)});
 
 // ===== Сега свири / управление =====
